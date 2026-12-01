@@ -42,6 +42,7 @@ import { prazosDaConfiguracao } from './infrastructure/config/prazos.provider';
 import { IniciativaListagemQuery } from './infrastructure/persistence/iniciativa-listagem.query';
 import { PrismaIniciativaRepository } from './infrastructure/persistence/prisma-iniciativa.repository';
 import { PrismaTipoRepository } from './infrastructure/persistence/prisma-tipo.repository';
+import { ExecucaoUnica } from './infrastructure/scheduler/execucao-unica';
 import { TransicoesJob } from './infrastructure/scheduler/transicoes.job';
 import {
   EVENTOS_PORT,
@@ -237,6 +238,7 @@ import { TiposIniciativaController } from './presentation/http/tipos-iniciativa.
         AlterarDatasIniciativa,
       ],
     },
+    ExecucaoUnica,
     TransicoesJob,
   ],
   exports: [IniciativasFacade, TransicoesJob],
