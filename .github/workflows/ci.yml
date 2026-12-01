@@ -8,7 +8,7 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     services:
       postgres:
@@ -65,8 +65,24 @@ jobs:
       - name: Testes unitários e de arquitetura
         run: npm test
 
-      - name: Testes de integração e e2e (Postgres real)
+      - name: Testes de integração (Postgres real)
+        run: npm run test:int
+
+      - name: Testes e2e (aplicação + Postgres real)
         run: npm run test:e2e
+
+      # Roda os três níveis juntos e aplica os limites de cobertura do vitest.cov.config.ts.
+      # A suíte v1 da LLM (test:v1) fica de fora de propósito: ela tem 5 falhas conhecidas.
+      - name: Cobertura (unitários + integração + e2e, com limites)
+        run: npm run test:cov
+
+      - name: Publicar o relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend
+          path: coverage/
+          if-no-files-found: ignore
 
       - name: Build
         run: npm run build
