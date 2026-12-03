@@ -9,8 +9,12 @@
 // `npm start -- --zerar` (o arquivo antigo vira `entregues.anterior.json`).
 //
 // Variáveis opcionais: PORTA (8090), ENDERECO (IP que vai no QR, se o detectado estiver errado),
-// TOTAL (70), FRONT_URL (endereço da aplicação de homologação).
-// Os celulares precisam estar na mesma rede do computador. Só dados fictícios de homologação.
+// TOTAL (70), FRONT_URL (endereço da aplicação de homologação), URL_PUBLICA (endereço público que
+// vai no QR no lugar do IP local, por exemplo o de um túnel).
+// Sem URL_PUBLICA, os celulares precisam estar na mesma rede do computador. Se a rede isola os
+// aparelhos (comum em Wi-Fi de universidade), use um túnel:
+//   npx cloudflared tunnel --url http://localhost:8090
+// e rode com URL_PUBLICA=https://<endereço que ele mostrar>. Só dados fictícios de homologação.
 import { randomBytes, randomInt } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -81,7 +85,9 @@ function enderecosDaRede() {
 
 const candidatos = enderecosDaRede();
 const ENDERECO = process.env.ENDERECO ?? candidatos[0]?.endereco ?? 'localhost';
-const URL_ALUNO = `http://${ENDERECO}:${PORTA}/aluno`;
+const URL_ALUNO = process.env.URL_PUBLICA
+  ? `${process.env.URL_PUBLICA.trim().replace(/\/$/, '')}/aluno`
+  : `http://${ENDERECO}:${PORTA}/aluno`;
 const QR_SVG = await QRCode.toString(URL_ALUNO, {
   type: 'svg',
   margin: 1,
