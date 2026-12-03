@@ -1,0 +1,78 @@
+# Homologação (branch `homologacao`): API e Keycloak no plano gratuito do Render.
+# Banco: Postgres do Supabase (schema `public` para a API, schema `keycloak` para o Keycloak).
+# Dados de DEMONSTRAÇÃO apenas. Nunca aponte estes serviços para o banco de produção.
+# Passo a passo completo: docs/HOMOLOGACAO.md (repositório da raiz).
+services:
+  - type: web
+    name: sicin-hml-api
+    runtime: node
+    plan: free
+    repo: https://github.com/NetoAlves37/Sistema-de-Iniciativas-CIn-back
+    branch: homologacao
+    autoDeploy: true
+    buildCommand: npm ci && npm run prisma:generate && npm run build
+    # O plano gratuito não tem pre-deploy: a migração roda no start (só `migrate deploy`,
+    # que aplica migrações novas e nunca apaga dados; ver PROTECAO_DE_DADOS_EM_PRODUCAO.md).
+    startCommand: npm run migration:run && node dist/main
+    healthCheckPath: /sistema-de-iniciativas-cin/api/health
+    envVars:
+      # Nunca `production`: com ele a API recusa o realm de teste (trava do ADR-025).
+      - key: NODE_ENV
+        value: development
+      - key: NODE_VERSION
+        value: '22'
+      - key: API_PREFIX
+        value: sistema-de-iniciativas-cin/api
+      - key: DATABASE_URL # pooler de sessão do Supabase (porta 5432), schema public
+        sync: false
+      - key: KEYCLOAK_AUTH_SERVER_URL # https://<keycloak>.onrender.com/auth
+        sync: false
+      - key: KEYCLOAK_REALM
+        value: Local
+      - key: KEYCLOAK_CLIENT_ID
+        value: sistema-de-iniciativas-cin-back
+      - key: KEYCLOAK_JWKS_CACHE_MAX_AGE
+        value: '600000'
+      # O Keycloak gratuito dorme; a primeira busca das chaves pode demorar.
+      - key: KEYCLOAK_JWKS_TIMEOUT
+        value: '60000'
+      - key: CORS_ORIGINS # https://<front>.vercel.app
+        sync: false
+      - key: PRAZO_REFINAMENTO_DIAS
+        value: '3'
+      - key: PRAZO_VOTACAO_DIAS
+        value: '3'
+      - key: TRANSICOES_CRON
+        value: '*/1 * * * *'
+      - key: APP_TIMEZONE
+        value: America/Recife
+      - key: AUTH_MODE
+        value: keycloak
+
+  - type: web
+    name: sicin-hml-keycloak
+    # Imagem otimizada (kc.sh build na imagem; `start` aproveita esse build): sem isso a subida levava
+    # ~13 min no plano gratuito. Memória, proxy e schema estão no Dockerfile.
+    runtime: docker
+    plan: free
+    repo: https://github.com/NetoAlves37/Sistema-de-Iniciativas-CIn-back
+    branch: homologacao
+    autoDeploy: true
+    dockerfilePath: ./homologacao/keycloak/Dockerfile
+    dockerContext: ./homologacao/keycloak
+    healthCheckPath: /auth/realms/master
+    envVars:
+      - key: PORT
+        value: '8080'
+      - key: KEYCLOAK_ADMIN
+        value: admin
+      - key: KEYCLOAK_ADMIN_PASSWORD
+        generateValue: true
+      # O `currentSchema` é obrigatório: no Keycloak 18, o KC_DB_SCHEMA sozinho cria as tabelas
+      # no schema `keycloak`, mas as consultas procuram em `public` e a subida falha.
+      - key: KC_DB_URL # jdbc:postgresql://<pooler>.pooler.supabase.com:5432/postgres?currentSchema=keycloak
+        sync: false
+      - key: KC_DB_USERNAME # postgres.<ref-do-projeto>
+        sync: false
+      - key: KC_DB_PASSWORD
+        sync: false
