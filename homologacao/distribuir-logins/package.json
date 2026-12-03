@@ -1,0 +1,13 @@
+{
+  "name": "distribuir-logins-homologacao",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Entrega por QR Code um login de aluno de homologação aleatório e sem repetição.",
+  "type": "module",
+  "scripts": {
+    "start": "node servidor.mjs"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4"
+  }
+}

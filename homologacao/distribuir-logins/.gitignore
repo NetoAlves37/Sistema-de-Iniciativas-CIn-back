@@ -1,0 +1,3 @@
+node_modules/
+# Quem já recebeu qual login (gerado em tempo de execução).
+entregues.json
