@@ -46,17 +46,40 @@ function comEnderecos(client) {
   };
 }
 
-async function pedir(caminho, opcoes = {}) {
+async function tokenAdmin() {
+  const resposta = await fetch(`${KC_URL}/realms/master/protocol/openid-connect/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'password',
+      client_id: 'admin-cli',
+      username: KC_ADMIN,
+      password: KC_ADMIN_PASSWORD,
+    }),
+    signal: AbortSignal.timeout(180_000),
+  });
+  if (!resposta.ok) {
+    throw new Error(`Login no master: HTTP ${resposta.status} ${await resposta.text()}`);
+  }
+  return (await resposta.json()).access_token;
+}
+
+// Cada tentativa pede um token novo: o do admin-cli vale 60 s, e o Keycloak gratuito (0,1 CPU)
+// pode levar minutos para acordar ou para criar o realm.
+async function pedir(caminho, opcoes = {}, tempoLimite = 180_000) {
   for (let tentativa = 1; ; tentativa++) {
     try {
       return await fetch(`${KC_URL}${caminho}`, {
         ...opcoes,
-        signal: AbortSignal.timeout(120_000),
+        headers: {
+          authorization: `Bearer ${await tokenAdmin()}`,
+          'content-type': 'application/json',
+        },
+        signal: AbortSignal.timeout(tempoLimite),
       });
     } catch (erro) {
-      // O Keycloak gratuito dorme quando ninguém usa; a primeira chamada pode cair.
       if (tentativa >= 5) throw erro;
-      console.log(`Keycloak ainda acordando (${erro.message}); nova tentativa em 20 s...`);
+      console.log(`Keycloak sem resposta (${erro.message}); nova tentativa em 20 s...`);
       await new Promise((r) => setTimeout(r, 20_000));
     }
   }
@@ -69,23 +92,7 @@ async function esperarOk(resposta, oQue) {
   return resposta;
 }
 
-const tokenResp = await esperarOk(
-  await pedir('/realms/master/protocol/openid-connect/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'password',
-      client_id: 'admin-cli',
-      username: KC_ADMIN,
-      password: KC_ADMIN_PASSWORD,
-    }),
-  }),
-  'Login no master',
-);
-const { access_token } = await tokenResp.json();
-const json = { authorization: `Bearer ${access_token}`, 'content-type': 'application/json' };
-
-const existe = await pedir(`/admin/realms/${realm.realm}`, { headers: json });
+const existe = await pedir(`/admin/realms/${realm.realm}`);
 if (existe.status === 404) {
   const novo = {
     ...realm,
@@ -95,23 +102,32 @@ if (existe.status === 404) {
       c.secret ? { ...comEnderecos(c), secret: randomBytes(24).toString('hex') } : comEnderecos(c),
     ),
   };
-  await esperarOk(
-    await pedir('/admin/realms', { method: 'POST', headers: json, body: JSON.stringify(novo) }),
-    'Criar realm',
-  );
+  try {
+    // Sem nova tentativa: um POST que estourou o tempo pode ter criado o realm mesmo assim.
+    const criado = await fetch(`${KC_URL}/admin/realms`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${await tokenAdmin()}`, 'content-type': 'application/json' },
+      body: JSON.stringify(novo),
+      signal: AbortSignal.timeout(600_000),
+    });
+    await esperarOk(criado, 'Criar realm');
+  } catch (erro) {
+    const depois = await pedir(`/admin/realms/${realm.realm}`);
+    if (!depois.ok) throw erro;
+    console.log(`A criação do realm respondeu com erro (${erro.message}), mas ele existe.`);
+  }
   console.log(`Realm ${realm.realm} criado com ${realm.users.length} usuários de teste.`);
 } else {
   await esperarOk(existe, 'Consultar realm');
   for (const clientId of Object.keys(ENDERECOS)) {
     const lista = await esperarOk(
-      await pedir(`/admin/realms/${realm.realm}/clients?clientId=${clientId}`, { headers: json }),
+      await pedir(`/admin/realms/${realm.realm}/clients?clientId=${clientId}`),
       `Buscar client ${clientId}`,
     );
     const [atual] = await lista.json();
     await esperarOk(
       await pedir(`/admin/realms/${realm.realm}/clients/${atual.id}`, {
         method: 'PUT',
-        headers: json,
         body: JSON.stringify(comEnderecos(atual)),
       }),
       `Atualizar client ${clientId}`,

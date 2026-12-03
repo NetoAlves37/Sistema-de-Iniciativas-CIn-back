@@ -10,6 +10,11 @@ services:
     repo: https://github.com/NetoAlves37/Sistema-de-Iniciativas-CIn-back
     branch: homologacao
     autoDeploy: true
+    # Mudanças só nos scripts e no Keycloak da homologação não recompilam a API.
+    buildFilter:
+      ignoredPaths:
+        - homologacao/**
+        - scripts/homologacao/**
     buildCommand: npm ci && npm run prisma:generate && npm run build
     # O plano gratuito não tem pre-deploy: a migração roda no start (só `migrate deploy`,
     # que aplica migrações novas e nunca apaga dados; ver PROTECAO_DE_DADOS_EM_PRODUCAO.md).
@@ -23,7 +28,9 @@ services:
         value: '22'
       - key: API_PREFIX
         value: sistema-de-iniciativas-cin/api
-      - key: DATABASE_URL # pooler de sessão do Supabase (porta 5432), schema public
+      # Pooler de SESSÃO do Supabase (porta 5432; a 6543 é de transação e quebra o advisory lock
+      # do job de prazos). Senha codificada para URL. Fim: ?sslmode=require&connection_limit=5
+      - key: DATABASE_URL
         sync: false
       - key: KEYCLOAK_AUTH_SERVER_URL # https://<keycloak>.onrender.com/auth
         sync: false
@@ -58,6 +65,10 @@ services:
     repo: https://github.com/NetoAlves37/Sistema-de-Iniciativas-CIn-back
     branch: homologacao
     autoDeploy: true
+    # Só recompila quando o Dockerfile dele muda (cada build tira o login do ar por ~5 min).
+    buildFilter:
+      paths:
+        - homologacao/keycloak/**
     dockerfilePath: ./homologacao/keycloak/Dockerfile
     dockerContext: ./homologacao/keycloak
     healthCheckPath: /auth/realms/master
@@ -70,9 +81,16 @@ services:
         generateValue: true
       # O `currentSchema` é obrigatório: no Keycloak 18, o KC_DB_SCHEMA sozinho cria as tabelas
       # no schema `keycloak`, mas as consultas procuram em `public` e a subida falha.
-      - key: KC_DB_URL # jdbc:postgresql://<pooler>.pooler.supabase.com:5432/postgres?currentSchema=keycloak
+      - key: KC_DB_URL # jdbc:postgresql://<pooler>.pooler.supabase.com:5432/postgres?currentSchema=keycloak&sslmode=require
         sync: false
       - key: KC_DB_USERNAME # postgres.<ref-do-projeto>
         sync: false
       - key: KC_DB_PASSWORD
         sync: false
+      # O padrão do Keycloak (até 100 conexões) esgota o pooler gratuito do Supabase.
+      - key: KC_DB_POOL_INITIAL_SIZE
+        value: '1'
+      - key: KC_DB_POOL_MIN_SIZE
+        value: '1'
+      - key: KC_DB_POOL_MAX_SIZE
+        value: '5'
