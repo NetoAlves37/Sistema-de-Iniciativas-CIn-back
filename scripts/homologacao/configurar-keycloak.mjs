@@ -106,7 +106,10 @@ if (existe.status === 404) {
     // Sem nova tentativa: um POST que estourou o tempo pode ter criado o realm mesmo assim.
     const criado = await fetch(`${KC_URL}/admin/realms`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${await tokenAdmin()}`, 'content-type': 'application/json' },
+      headers: {
+        authorization: `Bearer ${await tokenAdmin()}`,
+        'content-type': 'application/json',
+      },
       body: JSON.stringify(novo),
       signal: AbortSignal.timeout(600_000),
     });

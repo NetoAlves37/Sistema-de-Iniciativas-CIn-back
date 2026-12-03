@@ -33,16 +33,72 @@ const ROLE = {
 };
 
 const NOMES = [
-  'Alice', 'Arthur', 'Beatriz', 'Bernardo', 'Camila', 'Caio', 'Daniela', 'Davi', 'Eduarda',
-  'Enzo', 'Fernanda', 'Felipe', 'Gabriela', 'Gustavo', 'Helena', 'Heitor', 'Isabela', 'Igor',
-  'Júlia', 'João', 'Larissa', 'Lucas', 'Manuela', 'Matheus', 'Natália', 'Nicolas', 'Olívia',
-  'Otávio', 'Paula', 'Pedro', 'Rafaela', 'Rodrigo', 'Sofia', 'Samuel', 'Talita', 'Thiago',
-  'Valentina', 'Vinícius', 'Yasmin', 'Lorenzo',
+  'Alice',
+  'Arthur',
+  'Beatriz',
+  'Bernardo',
+  'Camila',
+  'Caio',
+  'Daniela',
+  'Davi',
+  'Eduarda',
+  'Enzo',
+  'Fernanda',
+  'Felipe',
+  'Gabriela',
+  'Gustavo',
+  'Helena',
+  'Heitor',
+  'Isabela',
+  'Igor',
+  'Júlia',
+  'João',
+  'Larissa',
+  'Lucas',
+  'Manuela',
+  'Matheus',
+  'Natália',
+  'Nicolas',
+  'Olívia',
+  'Otávio',
+  'Paula',
+  'Pedro',
+  'Rafaela',
+  'Rodrigo',
+  'Sofia',
+  'Samuel',
+  'Talita',
+  'Thiago',
+  'Valentina',
+  'Vinícius',
+  'Yasmin',
+  'Lorenzo',
 ];
 const SOBRENOMES = [
-  'Albuquerque', 'Barbosa', 'Cavalcanti', 'Duarte', 'Esteves', 'Farias', 'Gomes', 'Holanda',
-  'Ibiapina', 'Jardim', 'Lacerda', 'Macedo', 'Nogueira', 'Oliveira', 'Pereira', 'Queiroz',
-  'Ribeiro', 'Siqueira', 'Teixeira', 'Uchôa', 'Vasconcelos', 'Wanderley', 'Xavier', 'Zanetti',
+  'Albuquerque',
+  'Barbosa',
+  'Cavalcanti',
+  'Duarte',
+  'Esteves',
+  'Farias',
+  'Gomes',
+  'Holanda',
+  'Ibiapina',
+  'Jardim',
+  'Lacerda',
+  'Macedo',
+  'Nogueira',
+  'Oliveira',
+  'Pereira',
+  'Queiroz',
+  'Ribeiro',
+  'Siqueira',
+  'Teixeira',
+  'Uchôa',
+  'Vasconcelos',
+  'Wanderley',
+  'Xavier',
+  'Zanetti',
 ];
 
 // Nome fictício determinístico e sem repetição entre os 93 (n = 0, 1, 2, ...).
@@ -90,7 +146,8 @@ async function tokenAdmin() {
     }),
     signal: AbortSignal.timeout(180_000),
   });
-  if (!resposta.ok) throw new Error(`Login no master: HTTP ${resposta.status} ${await resposta.text()}`);
+  if (!resposta.ok)
+    throw new Error(`Login no master: HTTP ${resposta.status} ${await resposta.text()}`);
   return (await resposta.json()).access_token;
 }
 
@@ -107,11 +164,15 @@ for (let inicio = 0; inicio < usuarios.length; inicio += LOTE) {
     signal: AbortSignal.timeout(300_000),
   });
   if (!resposta.ok) {
-    throw new Error(`Import do lote ${lote[0].username}: HTTP ${resposta.status} ${await resposta.text()}`);
+    throw new Error(
+      `Import do lote ${lote[0].username}: HTTP ${resposta.status} ${await resposta.text()}`,
+    );
   }
   const resultado = await resposta.json();
   criados += resultado.added ?? 0;
   pulados += resultado.skipped ?? 0;
-  console.log(`${lote[0].username}..${lote.at(-1).username}: +${resultado.added ?? 0}, já existiam ${resultado.skipped ?? 0}`);
+  console.log(
+    `${lote[0].username}..${lote.at(-1).username}: +${resultado.added ?? 0}, já existiam ${resultado.skipped ?? 0}`,
+  );
 }
 console.log(`Pronto: ${criados} criados, ${pulados} já existiam (${usuarios.length} no total).`);
